@@ -18,7 +18,6 @@ Singleton {
   property alias osd: adapter.osd
   property alias player: adapter.player
   property alias polkit: adapter.polkit
-  property alias regionSelector: adapter.regionSelector
   property alias screenshot: adapter.screenshot
   property alias screenRecorder: adapter.screenRecorder
   property alias session: adapter.session
@@ -43,7 +42,6 @@ Singleton {
       property OsdConfig osd: OsdConfig {}
       property PlayerConfig player: PlayerConfig {}
       property PolkitConfig polkit: PolkitConfig {}
-      property RegionSelectorConfig regionSelector: RegionSelectorConfig {}
       property ScreenshotConfig screenshot: ScreenshotConfig {}
       property ScreenRecorderConfig screenRecorder: ScreenRecorderConfig {}
       property SessionConfig session: SessionConfig {}

@@ -5,7 +5,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
-import qs.services.models as Models
 
 Singleton {
   id: root
@@ -13,7 +12,6 @@ Singleton {
   readonly property var monitors: Hyprland.monitors
   readonly property var workspaces: Hyprland.workspaces
   readonly property var toplevels: Hyprland.toplevels
-  property list<Models.HyprlandLayer> layers: []
   property var options: []
 
   readonly property HyprlandMonitor activeMonitor: Hyprland.focusedMonitor
@@ -48,62 +46,8 @@ Singleton {
     Hyprland.refreshToplevels();
   }
 
-  function refreshLayers() {
-    layersProcess.exec({});
-  }
-
   function refreshOptions() {
     optionsProcess.exec({});
-  }
-
-  Process {
-    id: layersProcess
-    command: ["hyprctl", "layers", "-j"]
-    stdout: StdioCollector {
-      id: layersCollector
-      onStreamFinished: {
-        const output = layersCollector.text.trim();
-        if (output === "") {
-          return;
-        }
-
-        const data = JSON.parse(output);
-        const previous = new Map(root.layers.map(layer => [layer.address, layer]));
-        const layers = [];
-
-        for (const monitorName of Object.keys(data)) {
-          const levels = data[monitorName].levels;
-          for (const levelKey in levels) {
-            const rawLayers = levels[levelKey];
-
-            for (const rawLayer of rawLayers) {
-              const address = String(rawLayer.address);
-              let layer = previous.get(address);
-              if (layer) {
-                previous.delete(address);
-                layer.monitorName = monitorName;
-                layer.level = Number(levelKey);
-                layer.lastIpcObject = rawLayer;
-              } else {
-                layer = layerComponent.createObject(root, {
-                  lastIpcObject: rawLayer,
-                  monitorName: monitorName,
-                  level: Number(levelKey)
-                });
-              }
-              if (layer) {
-                layers.push(layer);
-              }
-            }
-          }
-        }
-
-        root.layers = layers;
-        for (const layer of previous.values()) {
-          layer.destroy();
-        }
-      }
-    }
   }
 
   Process {
@@ -114,16 +58,6 @@ Singleton {
       onStreamFinished: {
         root.options = JSON.parse(optionsCollector.text);
       }
-    }
-  }
-
-  Component {
-    id: layerComponent
-
-    Models.HyprlandLayer {
-      id: layer
-
-      monitor: root.monitors.values.find(monitor => monitor.name === layer.monitorName) ?? null
     }
   }
 
@@ -188,18 +122,9 @@ Singleton {
       case "configreloaded":
         root.refreshOptions();
         break;
-
-      // --- Layers ---
-      case "openlayer":
-      case "closelayer":
-        root.refreshLayers();
-        break;
       }
     }
   }
 
-  Component.onCompleted: {
-    root.refreshLayers();
-    root.refreshOptions();
-  }
+  Component.onCompleted: root.refreshOptions()
 }

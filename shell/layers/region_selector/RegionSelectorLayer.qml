@@ -4,151 +4,50 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.services
-import qs.services.models
-import qs.components
 import qs.config
 import qs.utils
 import qs.utils.animations
 
-ShinyRectangle {
+Item {
   id: root
 
   required property ShellScreen screen
+  required property real overlayOpacity
   required property bool freeze
   required property bool hintWindows
-  required property bool hintLayers
   readonly property int pressAndHoldInterval: 500
   readonly property int pressAndHoldThreshold: 50
   property bool selectionMade: false
   readonly property HyprlandMonitor hyprlandMonitor: HyprCompositor.monitorFor(screen)
-  readonly property list<HyprlandToplevel> windows: HyprCompositor.workspaceForMonitor(hyprlandMonitor)?.toplevels ?? []
-  readonly property list<HyprlandLayer> layers: HyprCompositor.layers.filter(layer => {
-    if (layer.monitor !== hyprlandMonitor) {
-      return false;
-    }
+  readonly property list<HyprlandToplevel> windows: hyprlandMonitor?.activeWorkspace?.toplevels.values ?? []
+  readonly property list<RectangularRegion> windowRegions: {
+    if (!hintWindows)
+      return [];
 
-    if (layer.namespace.startsWith("shiny:")) {
-      return false;
-    }
-
-    if (Config.regionSelector.excludeLayers.includes(layer.namespace)) {
-      return false;
-    }
-
-    return true;
-  })
-
-  readonly property list<RectangularRegion> effectiveRegions: {
-    let combined = [];
-
-    if (hintLayers) {
-      layers.forEach(l => combined.push({
-          type: "layer",
-          data: l
-        }));
-    }
-
-    if (hintWindows) {
-      windows.forEach(w => combined.push({
-          type: "window",
-          data: w
-        }));
-    }
-
-    return combined.sort((a, b) => {
-      const getPriority = item => {
-        if (item.type === "layer") {
-          if (item.data.level >= 2)
-            return 10;
-
-          if (item.data.level <= 1)
-            return -10;
-        }
-
-        return 0;
-      };
-
-      const priorityA = getPriority(a);
-      const priorityB = getPriority(b);
-
-      if (priorityA !== priorityB) {
-        return priorityB - priorityA;
-      }
-
-      if (a.type === "layer") {
-        return b.data.level - a.data.level;
-      } else {
-        const winA = a.data;
-        const winB = b.data;
-        if (winA.lastIpcObject.floating !== winB.lastIpcObject.floating) {
-          return winA.lastIpcObject.floating ? -1 : 1;
-        }
-        return winA.lastIpcObject.focusHistoryID - winB.lastIpcObject.focusHistoryID;
-      }
-    }).map(item => {
-      if (item.type === "window") {
-        return regionComponent.createObject(root, {
-          source: "window",
-          screen: root.screen,
-          x: item.data.lastIpcObject.at[0],
-          y: item.data.lastIpcObject.at[1],
-          width: item.data.lastIpcObject.size[0],
-          height: item.data.lastIpcObject.size[1]
-        });
-      } else if (item.type === "layer") {
-        return regionComponent.createObject(root, {
-          source: "layer",
-          screen: root.screen,
-          x: item.data.x,
-          y: item.data.y,
-          width: item.data.width,
-          height: item.data.height
-        });
-      }
-    });
+    return windows.map(window => window.lastIpcObject)
+      .filter(client => client?.at?.length === 2 && client.size?.length === 2 && !client.hidden)
+      .sort((a, b) => {
+        if (a.floating !== b.floating)
+          return a.floating ? -1 : 1;
+        return a.focusHistoryID - b.focusHistoryID;
+      })
+      .map(client => regionComponent.createObject(root, {
+        source: "window",
+        windowAddress: (client.fullscreen & 2) ? "" : client.address,
+        screen: root.screen,
+        x: client.at[0] - root.hyprlandMonitor.x,
+        y: client.at[1] - root.hyprlandMonitor.y,
+        width: client.size[0],
+        height: client.size[1]
+      }));
   }
 
   signal selected(region: RectangularRegion)
   signal cancelled
 
-  color: Config.appearance.color.scrim
-  onEffectiveRegionsChanged: area.checkForRegionHint()
-
-  ShinyRectangle {
-    color: Colors.transparentize("white", 0.75)
-    x: Math.min(area.userSelectionStartX, area.userSelectionEndX)
-    y: Math.min(area.userSelectionStartY, area.userSelectionEndY)
-    width: Math.abs(area.userSelectionEndX - area.userSelectionStartX)
-    height: Math.abs(area.userSelectionEndY - area.userSelectionStartY)
-    opacity: !root.selectionMade && area.isHolding ? 1 : 0
-    border.color: Config.appearance.color.primary
-    border.width: 2
-
-    Behavior on opacity {
-      EffectNumberAnimation {}
-    }
-  }
-
-  Repeater {
-    model: root.effectiveRegions
-    delegate: ShinyRectangle {
-      required property RectangularRegion modelData
-
-      color: Colors.transparentize("white", 0.85)
-      x: modelData.x - border.width
-      y: modelData.y - border.width
-      width: modelData.width + border.width * 2
-      height: modelData.height + border.width * 2
-      opacity: !root.selectionMade && !area.isHolding && area.hoveredRegion === modelData ? 1 : 0
-      border.color: Config.appearance.color.secondary
-      border.width: 2
-
-      Behavior on opacity {
-        EffectNumberAnimation {}
-      }
-    }
-  }
+  onWindowRegionsChanged: area.checkForRegionHint()
 
   Loader {
     anchors.fill: parent
@@ -158,6 +57,82 @@ ShinyRectangle {
       live: false
       paintCursor: false
       captureSource: root.screen
+    }
+  }
+
+  Item {
+    anchors.fill: parent
+    opacity: root.overlayOpacity
+    clip: true
+
+    Item {
+      id: selection
+
+      readonly property RectangularRegion hint: area.containsMouse && !area.isHolding ? area.hoveredRegion : null
+      readonly property color hintColor: Colors.transparentize(Config.appearance.color.secondary, 0.73)
+      property rect hintBounds
+      property string windowAddress: ""
+      property real hintStrength: hint ? 1 : 0
+
+      // Keep the last bounds while fading into the surrounding scrim.
+      onHintChanged: {
+        if (hint) {
+          hintBounds = Qt.rect(hint.x, hint.y, hint.width, hint.height);
+          windowAddress = hint.windowAddress;
+        }
+      }
+
+      Behavior on hintBounds {
+        enabled: selection.hintStrength > 0 && !area.isHolding
+        PropertyAnimation {
+          duration: Config.appearance.anim.durations.expressiveEffect
+          easing.type: Easing.BezierSpline
+          easing.bezierCurve: Config.appearance.anim.curves.expressiveEffect
+        }
+      }
+
+      Behavior on hintStrength {
+        EffectNumberAnimation {}
+      }
+
+      x: area.isHolding ? Math.min(area.userSelectionStartX, area.userSelectionEndX) : hintBounds.x
+      y: area.isHolding ? Math.min(area.userSelectionStartY, area.userSelectionEndY) : hintBounds.y
+      width: area.isHolding ? Math.abs(area.userSelectionEndX - area.userSelectionStartX) : hintBounds.width
+      height: area.isHolding ? Math.abs(area.userSelectionEndY - area.userSelectionStartY) : hintBounds.height
+    }
+
+    Instantiator {
+      id: roundingQuery
+      model: selection.windowAddress && !area.isHolding ? [selection.windowAddress] : []
+      delegate: Process {
+        id: query
+        required property string modelData
+        property string radii: ""
+        property real power: 0
+
+        command: ["hyprctl", "--batch", `getprop address:${modelData} rounding; getprop address:${modelData} rounding_power`]
+        running: true
+        stdout: StdioCollector {
+          onStreamFinished: {
+            const lines = text.trim().split(/\n\s*\n/);
+            if (/^\d+(?:\s+\d+){0,3}$/.test(lines[0]))
+              query.radii = lines[0];
+            if (Number(lines[1]) >= 1)
+              query.power = Number(lines[1]);
+          }
+        }
+      }
+    }
+
+    RegionOutline {
+      anchors.fill: parent
+      bounds: Qt.rect(selection.x, selection.y, selection.width, selection.height)
+      animateRounding: selection.hintStrength > 0 && !area.isHolding
+      radii: selection.windowAddress && !area.isHolding ? roundingQuery.object?.radii || String(HyprCompositor.optionValueFor("decoration:rounding") ?? 0) : "0"
+      power: roundingQuery.object?.power || Number(HyprCompositor.optionValueFor("decoration:rounding_power") ?? 2)
+      scrim: Config.appearance.color.scrim
+      fill: area.isHolding ? "transparent" : Colors.mix(selection.hintColor, scrim, selection.hintStrength)
+      outline: area.isHolding ? Config.appearance.color.primary : Colors.mix(Config.appearance.color.secondary, scrim, selection.hintStrength)
     }
   }
 
@@ -199,7 +174,6 @@ ShinyRectangle {
         }));
 
         root.selectionMade = true;
-        isHolding = false;
       } else if (hoveredRegion !== null) {
         root.selected(hoveredRegion);
         root.selectionMade = true;
@@ -207,6 +181,9 @@ ShinyRectangle {
     }
 
     onPositionChanged: {
+      if (root.selectionMade)
+        return;
+
       checkForRegionHint();
 
       if (pressed && !isHolding) {
@@ -223,7 +200,7 @@ ShinyRectangle {
     }
 
     function checkForRegionHint() {
-      for (const region of root.effectiveRegions) {
+      for (const region of root.windowRegions) {
         if (region.contains(mouseX, mouseY)) {
           hoveredRegion = region;
           return;

@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import qs.components.misc
 import qs.components.containers
 import qs.layers.region_selector
+import qs.services
 import qs.utils.animations
 
 ShinyLayerAnimationHelper {
@@ -114,11 +115,10 @@ ShinyLayerAnimationHelper {
 
         RegionSelectorLayer {
           anchors.fill: parent
-          opacity: root.layerOpacity
+          overlayOpacity: root.layerOpacity
           screen: window.modelData
           freeze: root.currentRequest?.options?.freeze ?? false
           hintWindows: root.currentRequest?.options?.hintWindows ?? true
-          hintLayers: root.currentRequest?.options?.hintLayers ?? true
 
           onSelected: region => {
             if (!root.currentRequest) {

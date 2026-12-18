@@ -97,8 +97,7 @@ Item {
               root.selectedCustomRegion(selection);
             }, {
               freeze: false,
-              hintWindows: false,
-              hintLayers: false
+              hintWindows: false
             });
           }
         }
