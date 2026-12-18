@@ -57,6 +57,7 @@ ShinyRectangle {
 
       ShinyMenu {
         id: actionMenu
+        embedded: true
         x: (parent.width - width) / 2
         y: -height - layout.anchors.topMargin - Config.appearance.spacing.xxs
 

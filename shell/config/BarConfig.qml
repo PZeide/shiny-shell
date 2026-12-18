@@ -4,7 +4,7 @@ import Quickshell.Io
 
 JsonObject {
   property int size: 42
-  property list<string> topModules: ["workspaces"]
+  property list<string> topModules: ["workspaces", "tray"]
   property list<string> centerModules: ["clock"]
   property list<string> bottomModules: ["screenshot", "screen-recorder"]
 

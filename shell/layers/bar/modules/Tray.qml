@@ -2,9 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import Quickshell
-import Quickshell.DBusMenu
 import Quickshell.Services.SystemTray
 import qs.config
 import qs.components
@@ -12,9 +10,14 @@ import qs.components.controls
 import qs.layers.bar
 
 Loader {
-  active: SystemTray.items.values.length > 0
+  active: trayItemsModel.values.length > 0
   width: parent.width
   height: (item as Item)?.implicitHeight || 0
+
+  ScriptModel {
+    id: trayItemsModel
+    values: SystemTray.items.values.filter(item => item.status !== Status.Active)
+  }
 
   sourceComponent: BarModuleWrapper {
     id: root
@@ -25,7 +28,7 @@ Loader {
       spacing: Config.appearance.spacing.xs
 
       Repeater {
-        model: SystemTray.items
+        model: trayItemsModel
 
         delegate: Item {
           id: trayItem
@@ -47,59 +50,45 @@ Loader {
             id: layer
             anchors.fill: parent
             layerRadius: Config.appearance.rounding.xs
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-            onClicked: {
-              if (trayItem.modelData.hasMenu) {
+            onClicked: mouse => {
+              if (mouse.button === Qt.MiddleButton) {
+                trayItem.modelData.secondaryActivate();
+              } else if (trayItem.modelData.hasMenu) {
                 if (menu.opened) {
                   menu.close();
                 } else {
                   menu.open();
                 }
-              } else {
+              } else if (mouse.button === Qt.LeftButton) {
                 trayItem.modelData.activate();
               }
             }
+
+            onWheel: wheel => {
+              if (wheel.angleDelta.y !== 0)
+                trayItem.modelData.scroll(wheel.angleDelta.y, false);
+              if (wheel.angleDelta.x !== 0)
+                trayItem.modelData.scroll(wheel.angleDelta.x, true);
+              wheel.accepted = true;
+            }
           }
 
-          /*ShinyTooltip {
-            visible: layer.containsMouse &&  !== ""
-            text: trayItem.modelData.tooltipTitle
-            popupType: Popup.Window
-
-            // Maybe like the context menu we want to show on top? Or maybe keep the way it is so it does not overlap the context menu
-            }*/
-
-          QsMenuOpener {
-            id: menuOpener
-            menu: trayItem.modelData.menu
+          ShinyTooltip {
+            visible: layer.containsMouse && !menu.opened && menu.menuOpacity === 0 && text !== ""
+            text: trayItem.modelData.tooltipTitle || trayItem.modelData.title
+            placement: ShinyTooltip.Placement.Right
           }
 
-          // FIXME Exit animation not working
-          ShinyMenu {
+          ShinyDBusMenu {
             id: menu
             title: trayItem.modelData.title !== "" ? trayItem.modelData.title : trayItem.modelData.tooltipTitle
-            popupType: Popup.Window
 
-            Repeater {
-              model: menuOpener.children
-
-              delegate: ShinyMenuItem {
-                id: item
-
-                required property QsMenuEntry modelData
-
-                text: modelData.text
-                checkable: modelData.buttonType !== QsMenuButtonType.None
-                checked: modelData.checkState === Qt.Checked
-
-                Loader {
-                  active: item.modelData.hasChildren
-                  sourceComponent: QsMenuOpener {
-                    menu: item.modelData
-                  }
-                }
-              }
-            }
+            handle: trayItem.modelData.menu
+            anchorItem: trayItem
+            x: trayItem.width + Config.appearance.spacing.xs
+            y: (trayItem.height - height) / 2
           }
         }
       }

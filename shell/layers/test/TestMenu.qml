@@ -48,15 +48,25 @@ Variants {
           text: "Item loooooooooooooooooooooooooooooooooooooong"
         }
 
-        ShinyMenu {
-          title: "Nested menu"
+        ShinyMenuItem {
+          text: "Nested menu"
 
-          ShinyMenuItem {
-            text: "Nested item 1"
-          }
+          subMenu: ShinyMenu {
+            title: "Nested menu"
 
-          ShinyMenuItem {
-            text: "Nested item 2"
+            ShinyMenuItem {
+              text: "Nested item 1"
+            }
+
+            ShinyMenuItem {
+              text: "Nested item 2"
+
+              subMenu: ShinyMenu {
+                ShinyMenuItem {
+                  text: "Deeply nested item"
+                }
+              }
+            }
           }
         }
 
@@ -70,6 +80,23 @@ Variants {
         ShinyMenuItem {
           text: "Item checkable"
           checkable: true
+        }
+
+        ShinyMenuItem {
+          separator: true
+        }
+
+        ShinyMenuItem {
+          text: "Item partially checked"
+          checkable: true
+          partiallyChecked: true
+        }
+
+        ShinyMenuItem {
+          text: "Item radio"
+          checkable: true
+          radio: true
+          checked: true
         }
       }
     }
