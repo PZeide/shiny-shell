@@ -1,5 +1,3 @@
-# shiny-shell
-
-**WIP**, a lot will come soon.
+# Shiny Shell
 
 **Thanks to @soramanew, @end-4 and @corecathx for inspiration.**
