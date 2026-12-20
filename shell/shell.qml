@@ -16,6 +16,7 @@ import qs.services
 import qs.config
 import qs.layers.bar
 import qs.layers.launcher
+import qs.layers.monitors
 import qs.layers.lockscreen
 import qs.layers.osd
 import qs.layers.polkit
@@ -28,6 +29,7 @@ ShellRoot {
 
   Wallpaper {}
   Bar {}
+  MonitorDrawer {}
   RegionSelector {}
   SharePicker {}
 

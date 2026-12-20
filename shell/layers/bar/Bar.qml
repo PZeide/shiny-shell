@@ -87,6 +87,11 @@ Variants {
           }
 
           DelegateChoice {
+            roleValue: "monitors"
+            delegate: BarModules.Monitors { screen: root.modelData }
+          }
+
+          DelegateChoice {
             roleValue: "screenshot"
             delegate: BarModules.Screenshot {}
           }
