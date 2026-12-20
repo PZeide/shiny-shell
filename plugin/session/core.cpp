@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "screensaver.hpp"
 
 #include "dbus_manager.h"
 #include "dbus_session.h"
@@ -136,6 +137,9 @@ Login1Session::Login1Session(QObject* parent) : QObject(parent) {
 }
 
 SessionManagerQml::SessionManagerQml(QObject* parent) : QObject(parent) {
+    connect(ScreenSaver::instance(), &ScreenSaver::inhibitedChanged, this,
+            &SessionManagerQml::screenSaverInhibitedChanged);
+
     // Connect to the singleton instance
     auto login1 = Login1Session::instance();
 
@@ -144,6 +148,8 @@ SessionManagerQml::SessionManagerQml(QObject* parent) : QObject(parent) {
     connect(login1, &Login1Session::lockRequested, this, &SessionManagerQml::lockRequested);
     connect(login1, &Login1Session::unlockRequested, this, &SessionManagerQml::unlockRequested);
 }
+
+bool SessionManagerQml::screenSaverInhibited() const { return ScreenSaver::instance()->inhibited(); }
 
 bool SessionManagerQml::lockedHint() const { return Login1Session::instance()->lockedHint(); }
 

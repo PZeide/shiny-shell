@@ -52,15 +52,18 @@ class SessionManagerQml : public QObject {
     QML_NAMED_ELEMENT(SessionManager)
     QML_SINGLETON
 
+    Q_PROPERTY(bool screenSaverInhibited READ screenSaverInhibited NOTIFY screenSaverInhibitedChanged)
     Q_PROPERTY(bool lockedHint READ lockedHint WRITE setLockedHint NOTIFY lockedHintChanged)
 
 public:
     explicit SessionManagerQml(QObject* parent = nullptr);
 
+    bool screenSaverInhibited() const;
     bool lockedHint() const;
     void setLockedHint(bool lockedHint);
 
 signals:
+    void screenSaverInhibitedChanged();
     void lockedHintChanged();
     void lockRequested();
     void unlockRequested();

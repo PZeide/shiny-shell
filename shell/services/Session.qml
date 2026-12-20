@@ -137,7 +137,7 @@ Singleton {
       required property var modelData
       readonly property string key: Math.random().toString(36).substring(2, 15)
 
-      enabled: true
+      enabled: !SessionManager.screenSaverInhibited
       timeout: modelData.timeout ?? Infinity
       respectInhibitors: true
 

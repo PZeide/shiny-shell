@@ -22,6 +22,7 @@ qml_module(shiny-shell-session
     URI Shiny.Session
     SOURCES
         core.hpp core.cpp
+        screensaver.hpp screensaver.cpp
         inhibitor.hpp inhibitor.cpp
         ${DBUS_INTERFACES}
     LIBRARIES
